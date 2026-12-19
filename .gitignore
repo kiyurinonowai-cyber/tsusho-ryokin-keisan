@@ -1,0 +1,6 @@
+# 個人情報や一時ファイルを送らないための設定
+*.pdf
+*.csv
+*.xlsx
+.DS_Store
+Thumbs.db

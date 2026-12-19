@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>通所介護 料金計算</title>
+<link rel="artifact-thumbnail" href="thumb.png">
+<link rel="icon" href="otter-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 事務所で毎月使う実務ツール。落ち着いて、正確に、迷わせない。
+   IDEA: 介護給付費の請求明細書。入力すると右の明細が一行ずつ組み上がる。
+   PICTURE: 明細書そのもの。最上部に大きな「ご本人の負担額」。
+   COLOUR and TYPE: 白と墨、赤は合計額だけ。Archivo の数字＋Noto Sans JP。
+   LAYOUT: 左に入力欄（区切り線で章立て）、右に明細書を固定。スマホでは明細→入力、下に合計バー。 */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--sub:light-dark(#5b5b5b,#a5a5a5);--line:light-dark(#dcdcdc,#2e2e2e);--panel:light-dark(#f4f4f4,#181818);--red:light-dark(#b8452f,#ff8f75);--cream:light-dark(#f6efe4,#221a14);--brown:light-dark(#6b4a33,#c79b77);--field:light-dark(#fff,#111)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.num,.big{font-family:Archivo,"Noto Sans JP",sans-serif;font-variant-numeric:tabular-nums}
+header{background:var(--cream);border-top:8px solid var(--brown);margin-bottom:28px;padding:0 max(5vw,16px)}
+.hd{max-width:1240px;display:flex;align-items:flex-end;gap:16px}
+.hd .tx{flex:1;padding:28px 0 22px}
+.mascot{position:relative;flex:none;width:clamp(110px,16vw,170px);align-self:flex-end}
+.mascot img{display:block;width:100%;height:auto;margin-bottom:-1px}
+.bubble{position:absolute;right:88%;top:14%;background:var(--bg);color:var(--ink);border:2px solid var(--brown);border-radius:16px;padding:6px 12px;font-size:13px;font-weight:700;white-space:nowrap;box-shadow:0 2px 0 var(--brown)}
+.bubble::after{content:"";position:absolute;right:-9px;top:14px;border:8px solid transparent;border-left-color:var(--brown);border-right:0}
+.who{display:flex;align-items:center;gap:8px}.who img{width:30px;height:30px;border-radius:50%;background:var(--cream)}
+h1 span{display:inline-block}
+@media(max-width:600px){header p{font-size:13px}.bubble{display:none}.hd .tx{padding:20px 0 16px}}
+@media(prefers-reduced-motion:no-preference){.mascot img{transform-origin:50% 100%;animation:sway 4s ease-in-out infinite}}
+@keyframes sway{0%,100%{transform:rotate(0)}50%{transform:rotate(-2.5deg)}}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.1;margin:0 0 6px;text-wrap:balance}
+header p{margin:0;color:var(--sub);font-size:14px}
+main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,3vw,48px);padding:0 max(5vw,16px) 48px;max-width:1240px}
+fieldset{border:0;border-top:2px solid var(--ink);margin:0 0 22px;padding:12px 0 0}
+legend{font-weight:700;font-size:17px;padding:0 0 6px}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px 14px}
+label{display:block;font-size:14px;color:var(--sub)}
+label b{display:block;font-weight:500;color:var(--ink);font-size:15px;margin-bottom:4px}
+select,input[type=number],input[type=text]{width:100%;min-height:44px;font:16px "Noto Sans JP",sans-serif;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink)}
+input[type=number]{font-family:Archivo,sans-serif;text-align:right}
+select:focus-visible,input:focus-visible,button:focus-visible{outline:3px solid var(--red);outline-offset:1px}
+.add{display:grid;grid-template-columns:minmax(0,1fr) 150px 92px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.add.pv{grid-template-columns:minmax(0,1fr) 250px}
+@media(max-width:600px){.add.pv{grid-template-columns:minmax(0,1fr) 150px}}
+.add .nm{font-size:15px}.add .nm small{display:block;color:var(--sub);font-size:13px}
+.add select,.add input{min-height:40px}
+.tg{display:flex;gap:10px;align-items:center;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;cursor:pointer;color:var(--ink)}
+.tg input{width:22px;height:22px;accent-color:var(--red);flex:none}
+.tg b{display:block;font-size:15px;margin:0}.tg span{font-size:13px;color:var(--sub)}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500}
+.sw{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:6px;cursor:pointer;color:var(--ink);font-size:15px}
+.sw input{width:22px;height:22px;accent-color:var(--red);flex:none}.sw .num{margin-left:auto;color:var(--sub);font-size:13px}
+body[data-svc=a6] .noA6{display:none}
+body:not([data-svc=a6]) .onlyA6{display:none}
+.hint{font-size:13px;color:var(--sub);margin:6px 0 0}
+.paper{position:sticky;top:16px;align-self:start;background:var(--panel);border-radius:4px;padding:22px clamp(16px,2.2vw,28px)}
+.total{border-bottom:2px solid var(--ink);padding-bottom:14px;margin-bottom:10px}
+.total span{font-size:14px;color:var(--sub)}
+.total .big{display:block;font-weight:800;font-stretch:112%;font-size:clamp(40px,6vw,60px);line-height:1.05;color:var(--red);white-space:nowrap}
+.big small{font-size:.4em;color:var(--ink);margin-left:4px}
+.total p{margin:6px 0 0;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:5px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{text-align:left;font-weight:500;color:var(--sub);font-size:13px}
+td.r,th.r{text-align:right;white-space:nowrap;padding-left:8px}
+tr.minus td{color:var(--sub)}
+tr.sum td{font-weight:700;border-bottom:2px solid var(--ink)}
+.money{margin-top:12px}.money td{font-size:15px}
+.warn{margin:12px 0 0;padding:10px 12px;border-left:4px solid var(--red);background:var(--bg);font-size:14px;display:none}
+.warn.on{display:block}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+button{min-height:44px;padding:0 16px;font:500 15px "Noto Sans JP",sans-serif;border-radius:6px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+button.ghost{background:transparent;color:var(--ink)}
+.notes{grid-column:1/-1;font-size:13px;color:var(--sub);border-top:1px solid var(--line);padding-top:14px}
+.notes p{margin:0 0 6px}.notes a{color:inherit}
+.scroll{overflow-x:auto}
+.wk{width:100%;border-collapse:collapse;font-size:14px;margin-top:4px}
+.wk th,.wk td{border-bottom:1px solid var(--line);padding:4px 2px;text-align:center;vertical-align:middle}
+.wk th{font-size:12px;line-height:1.3;font-weight:500}
+.wk td:first-child{font-weight:700;text-align:left;padding-left:4px}
+.wk tr.off td:not(:first-child):not(:nth-child(2)){opacity:.35}
+.wk input[type=checkbox]{width:22px;height:22px;accent-color:var(--red);cursor:pointer}
+.wk select{min-height:38px;padding:4px 6px;font-size:14px;width:auto}
+.wk input[type=number]{width:64px;min-height:38px;padding:4px 6px}
+.wk tfoot td{font-weight:700;border-bottom:0}
+.bar{display:none}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}.paper{position:static;order:-1}
+ .bar{display:flex;position:fixed;left:0;right:0;bottom:0;justify-content:space-between;align-items:center;padding:10px 16px;background:var(--ink);color:var(--bg);font-size:14px;z-index:5}
+ .bar .num{font-size:22px;font-weight:800}body{padding-bottom:64px}}
+@media(max-width:600px){.add{grid-template-columns:minmax(0,1fr) 110px 72px}table{font-size:13px}}
+@media print{@page{size:A4;margin:12mm}header,form,.notes,.bar,.btns,#copied,.paper .g,.warn{display:none!important}main{display:block;padding:0}.paper{position:static;background:none;padding:0}body{padding:0}table{font-size:11px}}
+@media(prefers-reduced-motion:no-preference){.big{transition:color .2s}.flash{color:var(--ink)}}
+</style>
+</head>
+<body>
+<header><div class="hd"><div class="tx">
+<h1><span>デイサービス</span><span>料金計算</span></h1>
+<p>通所介護（通常規模型）・認知症対応型通所介護・総合事業 通所型（世田谷区 従前相当）の1か月分。令和6年度の基本報酬と、令和8年6月からの処遇改善加算率で計算します。</p>
+</div><div class="mascot"><span class="bubble">今月のお支払い、計算するよ</span><img src="otter.webp" alt="ちとぴぃ" width="516" height="600"></div></div></header>
+<main>
+<form id="f" autocomplete="off">
+<fieldset><legend>サービスとご利用者</legend><div class="g">
+<label style="grid-column:1/-1"><b>サービスの種類</b><select id="svc"><option value="tsusho">通所介護（通常規模型）</option><option value="ninchi">認知症対応型通所介護・併設型（介護予防を含む）</option><option value="a6">総合事業 通所型サービス（従前相当・世田谷区）</option></select></label>
+<label style="grid-column:1/-1"><b>介護度・区分</b><select id="care"></select></label>
+<label><b>負担割合</b><select id="rate"><option value="1">1割</option><option value="2">2割</option><option value="3">3割</option></select></label>
+</div></fieldset>
+
+<fieldset><legend>事業所</legend><div class="g">
+<label style="grid-column:1/-1"><b>地域区分（事業所の所在地）</b><select id="area"><option value="0">世田谷区（1級地）</option><option value="1">調布市（2級地）</option><option value="2">三鷹市（3級地）</option></select></label>
+<p class="hint" id="areaHint" style="grid-column:1/-1;margin:0"></p>
+</div></fieldset>
+
+<fieldset><legend>ご利用の内容</legend><div class="g">
+<label><b>計算する月</b><input type="month" id="ym" style="width:100%;min-height:44px;font:16px Archivo,sans-serif;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink)"></label>
+<label class="tg"><input type="checkbox" id="holOff" checked><span><b>祝日は休み</b>振替休日も含みます</span></label>
+<label class="tg"><input type="checkbox" id="yeOff" checked><span><b>年末年始は休み</b>12月30日〜1月3日</span></label>
+<label class="tg onlyA6"><input type="checkbox" id="hiwari"><span><b>日割りで計算</b>月の途中で開始・終了したとき</span></label>
+<label class="onlyA6"><b>日割りの開始日</b><input type="number" id="hS" min="1" max="31" placeholder="1"></label>
+<label class="onlyA6"><b>日割りの終了日</b><input type="number" id="hE" min="1" max="31"></label>
+<label><b>送迎なし（片道の回数）</b><input type="number" id="nopick" min="0" max="62" value="0"></label>
+<label class="noA6"><b>延長（8時間を超えた分）</b><select id="ext"><option value="0">なし</option><option value="50">9〜10時間 50単位</option><option value="100">10〜11時間 100単位</option><option value="150">11〜12時間 150単位</option><option value="200">12〜13時間 200単位</option><option value="250">13〜14時間 250単位</option></select></label>
+<label class="noA6"><b>延長の回数</b><input type="number" id="extn" min="0" max="31" value="0"></label>
+</div><p class="hint" id="useHint"></p></fieldset>
+
+<fieldset><legend>主な加算</legend><div id="mainAdd"></div>
+<p class="hint">「あり」にチェックした加算を計算に入れます。1回ごとの加算は、下の曜日表でどの曜日に付けるかを選べます。</p></fieldset>
+
+<fieldset><legend>曜日ごとの利用と加算（月〜土）</legend>
+<div class="scroll"><table class="wk"><thead id="wkHead"></thead><tbody id="wkBody"></tbody><tfoot id="wkFoot"></tfoot></table></div>
+<p class="hint" id="closed"></p>
+<p class="hint">回数は、選んだ月の曜日の数から休みの日を引いて自動で入ります。ほかにお休みがあれば数字を書き換えてください（空欄に戻すと自動）。</p></fieldset>
+
+<fieldset><legend>その他の加算</legend><details id="moreBox"><summary>認知症・栄養など</summary><div id="otherAdd"></div></details></fieldset>
+
+<fieldset><legend>保険外の費用（実費）</legend><div class="g">
+<label class="tg"><input type="checkbox" id="mealOn" checked><span><b>食費あり</b>1回 800円</span></label>
+<label class="tg"><input type="checkbox" id="snackOn" checked><span><b>おやつあり</b>1回 100円・曜日表で選択</span></label>
+<label><b>おむつ・日用品など（1回）</b><input type="number" id="misc" min="0" step="10" value="0"></label>
+<label><b>その他（月額）</b><input type="number" id="other" min="0" step="10" value="0"></label>
+</div><p class="hint">食費800円・おやつ100円は固定です。チェックを外すと「なし」になります。</p></fieldset>
+</form>
+
+<aside class="paper" aria-live="polite">
+<div class="total"><span class="who"><img src="otter-icon.png" alt="">ご本人のお支払い（今月）</span>
+<span class="big" id="pay">—</span>
+<p id="payNote"></p></div>
+<table><thead><tr><th>項目</th><th class="r">単位×回</th><th class="r">単位</th></tr></thead><tbody id="rows"></tbody></table>
+<table class="money"><tbody id="money"></tbody></table>
+<div class="warn" id="warn"></div>
+<div class="g" style="margin-top:14px">
+<label><b>利用者名（印刷用）</b><input type="text" id="pName" autocomplete="off" placeholder="空欄でも印刷できます"></label>
+<div class="tg" style="cursor:default"><span><b>事業所名</b>デイ・ホーム千歳</span></div>
+</div>
+<div class="btns"><button type="button" id="printBtn" hidden>印刷する</button><button type="button" id="copy">明細をコピー</button><button type="button" class="ghost" id="reset">はじめに戻す</button></div>
+<p class="hint" id="copied"></p>
+</aside>
+
+<div class="notes">
+<p>計算の順番：①基本＋加算の単位を合計 → ②処遇改善加算＝①×加算率（1単位未満四捨五入）→ ③合計単位×地域単価（1円未満切り捨て）＝費用の総額 → ④保険から出る額＝総額×9割（または8割・7割、1円未満切り捨て）→ ⑤ご本人負担＝総額−④。</p>
+<p>この計算は目安です。実際の請求は、事業所の届出内容や市区町村の取り扱い、他のサービスとの組み合わせで変わることがあります。減算（虐待防止・業務継続計画など）や中山間地域の加算は含めていません。</p>
+<p>総合事業は世田谷区の指定相当通所型サービス（月額包括・定員19人以上の処遇改善加算率）として計算しています。<br>出典：厚生労働省「令和6年度介護報酬改定」、<a href="https://www.mhlw.go.jp/content/12404000/001675936.pdf">令和8年度介護報酬改定について（厚生労働省）</a>、<a href="https://www.city.setagaya.lg.jp/documents/2343/r8kaigohoushuu.pdf">世田谷区 令和8年度改定資料</a></p>
+</div>
+</main>
+<div class="bar"><span>ご本人のお支払い</span><span class="num" id="barPay">—</span></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const yen=n=>n.toLocaleString('ja-JP')+'円';
+const u=n=>n.toLocaleString('ja-JP');
+const TL=['3〜4時間','4〜5時間','5〜6時間','6〜7時間','7〜8時間','8〜9時間'];
+// 介護度・区分 [表示名, 区分支給限度基準額]
+const LV={s1:['要支援1',5032],s2:['要支援2',10531],k1:['要介護1',16765],k2:['要介護2',19705],k3:['要介護3',27048],k4:['要介護4',30938],k5:['要介護5',36217],
+ a1:['事業対象者・要支援1（週1回程度）',5032],a2:['要支援2（週1回程度）',10531],a3:['事業対象者・要支援2（週2回程度）',10531]};
+const LVS={tsusho:['k1','k2','k3','k4','k5'],ninchi:['s1','s2','k1','k2','k3','k4','k5'],a6:['a1','a2','a3']};
+const LVDEF={tsusho:'k3',ninchi:'k3',a6:'a1'};
+const SVC={tsusho:{n:'通所介護',price:10.90,shogu:120},ninchi:{n:'認知症対応型通所介護',price:11.10,shogu:236},a6:{n:'通所型サービス（従前相当）',price:10.90,shogu:120}};
+// 通所介護（通常規模型）時間別 [要介護1〜5]
+const TT=[[370,423,479,533,588],[388,444,502,560,617],[570,673,777,880,984],[584,689,796,901,1008],[658,777,900,1023,1148],[669,791,915,1041,1168]];
+// 認知症対応型通所介護 時間別 [要支援1,要支援2,要介護1〜5]（単独型・併設型・共用型）
+const NT=[
+ [[475,526,543,597,653,708,762],[497,551,569,626,684,741,799],[741,828,858,950,1040,1132,1225],[760,851,880,974,1066,1161,1256],[861,961,994,1102,1210,1319,1427],[888,991,1026,1137,1248,1362,1472]],
+ [[429,476,491,541,589,639,688],[449,498,515,566,618,669,720],[667,743,771,854,936,1016,1099],[684,762,790,876,960,1042,1127],[773,864,894,989,1086,1183,1278],[798,891,922,1020,1120,1221,1321]],
+ [[248,262,267,277,286,295,305],[260,274,279,290,299,309,319],[413,436,445,460,477,493,510],[424,447,457,472,489,506,522],[484,513,523,542,560,578,598],[500,529,540,559,578,597,618]]];
+const NTN=['単独型','併設型','共用型'];
+// 地域区分 [名前, 人件費45%の単価（通所介護・総合事業）, 55%の単価（認知症対応型）]
+const AREAS=[['世田谷区・1級地',10.90,11.10],['調布市・2級地',10.72,10.88],['三鷹市・3級地',10.68,10.83]];
+const priceOf=(sv,a)=>sv==='ninchi'?AREAS[a][2]:AREAS[a][1];
+const A6U={a1:1798,a2:1798,a3:3621},A6CAP={a1:8,a2:8,a3:16};
+
+// 加算の定義（サービス・区分によって変わる）
+const spec=(id,sv,lv)=>{const dc=sv!=='a6',sup=lv[0]!=='k';switch(id){
+ case 'kinou':return sv==='tsusho'?{n:'個別機能訓練加算（Ⅰ）イ',o:[['',56]],per:'visit'}:sv==='ninchi'?{n:'個別機能訓練加算（Ⅰ）',o:[['',27]],per:'visit'}:null;
+ case 'kinou2':return dc?{n:'個別機能訓練加算（Ⅱ）',s:'月1回',o:[['',20]],per:'month',max:1}:null;
+ case 'koukuu':return{n:'口腔機能向上加算（Ⅱ）',s:sup?'月1回':'月2回まで',o:[['',160]],per:'month',max:sup?1:2};
+ case 'kagaku':return{n:'科学的介護推進体制加算',s:'月1回',o:[['',40]],per:'month',max:1};
+ case 'adl':return dc&&!sup?{n:'ADL維持等加算',s:'月1回・ⅠかⅡのどちらか',o:[['（Ⅰ）',30],['（Ⅱ）',60]],per:'month',max:1}:null;
+ case 'taisei':return sv==='a6'?{n:'サービス提供体制強化加算（Ⅰ）',s:'月1回',o:[['',lv==='a3'?176:88]],per:'month',max:1,out:1}:{n:'サービス提供体制強化加算（Ⅰ）',o:[['',22]],per:'all',out:1};
+ case 'bath':return dc?{n:'入浴介助加算',o:[['（Ⅰ）',40],['（Ⅱ）',55]],per:'visit',bath:1}:null;
+ case 'chuju':return sv==='tsusho'?{n:'中重度者ケア体制加算',o:[['',45]],per:'all'}:null;
+ case 'ninchiK':return sv==='tsusho'?{n:'認知症加算',o:[['',60]],per:'all'}:null;
+ case 'jakunen':return sv==='a6'?{n:'若年性認知症利用者受入加算',s:'月1回',o:[['',240]],per:'month',max:1}:{n:'若年性認知症利用者受入加算',o:[['',60]],per:'all'};
+ case 'seikatsu':return{n:'生活機能向上連携加算',s:'（Ⅰ）は3か月に1回',o:dc?[['（Ⅰ）',100],['（Ⅱ）',200],['（Ⅱ）機能訓練加算あり',100]]:[['（Ⅰ）',100],['（Ⅱ）',200]],per:'month',max:1};
+ case 'eiyouA':return{n:'栄養アセスメント加算',s:'月1回',o:[['',50]],per:'month',max:1};
+ case 'eiyou':return{n:'栄養改善加算',s:sup?'月1回':'月2回まで',o:[['',200]],per:'month',max:sup?1:2};
+ case 'screen':return{n:'口腔・栄養スクリーニング加算',s:'6か月に1回',o:[['（Ⅰ）',20],['（Ⅱ）',5]],per:'month',max:1};
+ case 'ittai':return sv==='a6'?{n:'一体的サービス提供加算',s:'月1回・栄養改善や口腔機能向上とは同時に付けられません',o:[['',480]],per:'month',max:1}:null;
+ case 'group':return sv==='a6'?{n:'生活機能向上グループ活動加算',s:'月1回',o:[['',100]],per:'month',max:1}:null;
+}return null};
+const MAIN=['bath','kinou','kinou2','koukuu','kagaku','adl','chuju','taisei'];
+const OTHER=['ninchiK','jakunen','seikatsu','eiyouA','eiyou','screen','ittai','group'];
+const WCOL=[['bath','入浴'],['kinou','個別機能<br>訓練Ⅰ']];
+
+const get=e=>e.type==='checkbox'?e.checked:e.value, set=(e,v)=>{if(e.type==='checkbox')e.checked=!!v;else e.value=v};
+const st={kinou:true,kinou2:true,koukuu:true,koukuun:'2',kagaku:true,adl:'0',taisei:true,shogu:true};
+const DEF_ST=JSON.parse(JSON.stringify(st));
+const row=(id,d)=>{const ctl=d.o.length===1?`<label class="sw"><input type="checkbox" id="${id}">あり<span class="num">${d.o[0][1]}単位</span></label>`
+ :`<select id="${id}"><option value="-1">なし</option>${d.o.map((o,i)=>`<option value="${i}">${o[0]} ${o[1]}単位</option>`).join('')}</select>`;
+ const sub=d.bath?'ⅠかⅡを選び、入浴する曜日を曜日表で選択':d.per==='visit'?'1回ごと・曜日表で選択':d.per==='all'?'利用日すべてに付きます':d.s;
+ const cn=d.per==='month'&&d.max>1?`<input type="number" id="${id}n" min="0" max="${d.max}" value="1" aria-label="${d.n}の回数">`:'';
+ return `<div class="add${cn?'':' pv'}"><div class="nm">${d.n}<small>${sub}</small></div>${ctl}${cn}</div>`};
+const addEls=()=>document.querySelectorAll('#mainAdd input,#mainAdd select,#otherAdd input,#otherAdd select');
+let curKey='';
+function renderAdds(){const sv=$('svc').value,lv=$('care').value,k=sv+lv;if(k===curKey)return;
+ addEls().forEach(e=>st[e.id]=get(e));curKey=k;
+ const rate=SVC[sv].shogu;
+ $('mainAdd').innerHTML=MAIN.map(id=>{const d=spec(id,sv,lv);return d?row(id,d):''}).join('')
+  +`<div class="add pv"><div class="nm">介護職員等処遇改善加算（Ⅰ）ロ<small>合計単位に上乗せ</small></div><label class="sw"><input type="checkbox" id="shogu">あり<span class="num">${(rate/10).toFixed(1)}%</span></label></div>`;
+ $('otherAdd').innerHTML=OTHER.map(id=>{const d=spec(id,sv,lv);return d?row(id,d):''}).join('');
+ addEls().forEach(e=>{if(st[e.id]!==undefined){set(e,st[e.id]);if(e.tagName==='SELECT'&&e.selectedIndex<0)e.value='-1'}});
+}
+function renderCare(keep){const sv=$('svc').value,c=$('care'),old=keep||c.value;
+ c.innerHTML=LVS[sv].map(k=>`<option value="${k}">${LV[k][0]}</option>`).join('');
+ c.value=LVS[sv].includes(old)?old:LVDEF[sv];document.body.dataset.svc=sv}
+
+const WD=['月','火','水','木','金','土'];
+$('wkHead').innerHTML=`<tr><th>曜日</th><th>利用</th><th>回数</th><th class="noA6">時間</th>${WCOL.map(c=>`<th class="noA6">${c[1]}</th>`).join('')}<th>おやつ</th></tr>`;
+$('wkBody').innerHTML=WD.map((w,i)=>`<tr id="wr${i}"><td>${w}</td><td><input type="checkbox" id="u${i}" aria-label="${w}曜に利用"></td><td><input type="number" id="c${i}" min="0" max="5" aria-label="${w}曜の回数"></td><td class="noA6"><select id="t${i}" aria-label="${w}曜のサービス時間">${TL.map((t,k)=>`<option value="${k}">${t}</option>`).join('')}</select></td>${WCOL.map(c=>`<td class="noA6"><input type="checkbox" id="${c[0]}_w${i}" aria-label="${w}曜に${c[1].replace('<br>','')}"></td>`).join('')}<td><input type="checkbox" id="snack_w${i}" aria-label="${w}曜におやつ"></td></tr>`).join('');
+const now=new Date();$('ym').value=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+
+// 日本の祝日（振替休日・国民の休日を含む）
+const nthMon=(y,m,n)=>{const f=new Date(y,m-1,1).getDay();return 1+((8-f)%7)+(n-1)*7};
+const hcache={};
+const holidays=y=>{if(hcache[y])return hcache[y];const h=new Map(),a=(m,d,n)=>h.set(m*100+d,n);
+ const b=y-1980,q=Math.floor(b/4);
+ a(1,1,'元日');a(1,nthMon(y,1,2),'成人の日');a(2,11,'建国記念の日');a(2,23,'天皇誕生日');
+ a(3,Math.floor(20.8431+0.242194*b-q),'春分の日');a(4,29,'昭和の日');a(5,3,'憲法記念日');a(5,4,'みどりの日');a(5,5,'こどもの日');
+ a(7,nthMon(y,7,3),'海の日');a(8,11,'山の日');a(9,nthMon(y,9,3),'敬老の日');a(9,Math.floor(23.2488+0.242194*b-q),'秋分の日');
+ a(10,nthMon(y,10,2),'スポーツの日');a(11,3,'文化の日');a(11,23,'勤労感謝の日');
+ const key=dt=>(dt.getMonth()+1)*100+dt.getDate();
+ for(let t=new Date(y,0,2);t.getFullYear()===y;t.setDate(t.getDate()+1)){const p=new Date(t),n=new Date(t);p.setDate(t.getDate()-1);n.setDate(t.getDate()+1);
+  if(!h.has(key(t))&&t.getDay()!==0&&h.has(key(p))&&h.has(key(n))&&p.getFullYear()===y&&n.getFullYear()===y)a(t.getMonth()+1,t.getDate(),'国民の休日')}
+ [...h.keys()].forEach(k=>{const t=new Date(y,Math.floor(k/100)-1,k%100);if(t.getDay()!==0)return;do{t.setDate(t.getDate()+1)}while(h.has(key(t)));if(t.getFullYear()===y)a(t.getMonth()+1,t.getDate(),'振替休日')});
+ return hcache[y]=h};
+const WDJ=['日','月','火','水','木','金','土'];
+let closedList=[];
+const wdCount=(lo=1,hi=31)=>{const [y,m]=($('ym').value||'').split('-').map(Number);const r=[0,0,0,0,0,0];closedList=[];if(!y||!m)return r;const n=new Date(y,m,0).getDate(),H=holidays(y);
+ for(let d=lo;d<=Math.min(n,hi);d++){const g=new Date(y,m-1,d).getDay();if(g<1)continue;
+  const hn=$('holOff').checked&&H.get(m*100+d),ye=$('yeOff').checked&&((m===12&&d>=30)||(m===1&&d<=3));
+  if(hn||ye){closedList.push(`${m}/${d}（${WDJ[g]}）${hn||'年末年始'}`);continue}r[g-1]++}return r};
+
+const KEY='tsusho-calc-v6';
+const KEEP=new Set(['ym']);
+const staticEls=()=>[...document.querySelectorAll('#f select,#f input')].filter(e=>!e.closest('#mainAdd,#otherAdd'));
+const preset={snack_w0:true,snack_w1:true,snack_w2:true,snack_w3:true,snack_w4:true,snack_w5:true,t0:'2',t1:'2',t2:'2',t3:'2',t4:'2',t5:'2',u0:true,u3:true,kinou_w0:true,kinou_w3:true};
+Object.entries(preset).forEach(([k,v])=>set($(k),v));
+renderCare('k3');
+const defaults={};staticEls().forEach(e=>defaults[e.id]=get(e));defaults.care='k3';
+try{const sv=JSON.parse(localStorage.getItem(KEY)||'null');if(sv){
+ if(sv.f.svc)$('svc').value=sv.f.svc;renderCare(sv.f.care);
+ for(const k in sv.f){if($(k)&&!KEEP.has(k)&&k!=='care'&&k!=='svc')set($(k),sv.f[k])}
+ Object.assign(st,sv.a||{})}}catch(e){}
+renderAdds();
+
+const int=(id,fb)=>{const e=$(id);if(!e)return fb;const v=e.value;if(v===''||v==null)return fb;const n=Math.floor(Number(v));return Number.isFinite(n)&&n>0?n:0};
+const val=id=>{const e=$(id);if(!e)return -1;return e.type==='checkbox'?(e.checked?0:-1):+e.value};
+let lastText='';
+
+function calc(){
+ const sv=$('svc').value;if(document.body.dataset.svc!==sv)renderCare();document.body.dataset.svc=sv;renderAdds();
+ const lv=$('care').value,L=LV[lv],ratio=+$('rate').value,nt=1,S=SVC[sv],ar=+$('area').value;
+ $('areaHint').textContent=`1単位：通所介護・総合事業 ${AREAS[ar][1].toFixed(2)}円／認知症対応型 ${AREAS[ar][2].toFixed(2)}円`;
+ const A6D={a1:59,a2:59,a3:119};
+ const [yy,mo]=($('ym').value||'').split('-').map(Number),mdays=yy&&mo?new Date(yy,mo,0).getDate():31;
+ const hw=sv==='a6'&&$('hiwari').checked;let hs=1,he=mdays;
+ if(hw){hs=Math.min(Math.max(int('hS',1)||1,1),mdays);he=Math.min(Math.max(int('hE',mdays)||mdays,hs),mdays)}
+ $('hE').placeholder=mdays;$('hS').disabled=$('hE').disabled=!hw;
+ const auto=wdCount(hs,he),cnt=WD.map((w,i)=>{const c=$('c'+i);c.placeholder=auto[i];return $('u'+i).checked?int('c'+i,auto[i]):0});
+ WD.forEach((w,i)=>$('wr'+i).classList.toggle('off',!$('u'+i).checked));
+ $('closed').textContent=closedList.length?'この月のお休み（月〜土）：'+closedList.join('、'):'この月は、月〜土に祝日・年末年始のお休みはありません。';
+ const days=cnt.reduce((a,b)=>a+b,0);
+ const byTime=TL.map((t,k)=>cnt.reduce((a,c,i)=>a+(+$('t'+i).value===k?c:0),0));
+ const wCnt=Object.fromEntries(WCOL.map(c=>[c[0],cnt.reduce((a,n,i)=>a+($(c[0]+'_w'+i).checked?n:0),0)]));
+ const snackDays=cnt.reduce((a,n,i)=>a+($('snack_w'+i).checked?n:0),0);
+ $('wkFoot').innerHTML=`<tr><td>計</td><td></td><td class="num">${days}回</td><td class="noA6"></td>${WCOL.map(c=>`<td class="num noA6">${val(c[0])<0?'—':wCnt[c[0]]}</td>`).join('')}<td class="num">${$('snackOn').checked?snackDays:'—'}</td></tr>`;
+ $('useHint').textContent=sv==='a6'?(hw?`日割りで計算します：${mo}月${hs}日〜${he}日の${he-hs+1}日間 × ${A6D[lv]}単位。曜日表の回数もこの期間で数えます。`:`月ごとの定額です（${L[0]}：${u(A6U[lv])}単位）。`)+`利用日の回数は食費などの実費に使います。送迎なしの減算は月${A6CAP[lv]*47}単位までです。`:'延長は「8〜9時間」の日の回数までが計算に入ります。送迎をしなかった片道1回につき47単位を差し引きます。';
+ const rows=[];let inLimit=0;
+ const push=(name,unit,n,lim=true)=>{if(!n||!unit)return;const t=unit*n;rows.push([name,unit,n,t]);if(lim)inLimit+=t};
+ if(sv==='a6'){if(days){if(hw)push(`${S.n}（${L[0]}）日割 ${mo}/${hs}〜${mo}/${he}`,A6D[lv],he-hs+1);else push(`${S.n}（${L[0]}）`,A6U[lv],1)}}
+ else{const li=sv==='tsusho'?LVS.tsusho.indexOf(lv):LVS.ninchi.indexOf(lv),tb=sv==='tsusho'?TT:NT[nt];
+  TL.forEach((t,k)=>push(`${S.n}${sv==='ninchi'?'（'+NTN[nt]+'）':''} ${t}（${L[0]}）`,tb[k][li],byTime[k]));
+  push('延長加算',+$('ext').value,Math.min(int('extn',0),byTime[5]))}
+ let outU=0;
+ [...MAIN,...OTHER].forEach(id=>{const d=spec(id,sv,lv);if(!d)return;const s=val(id);if(s<0||!days)return;
+  const n=d.per==='visit'?wCnt[id]:d.per==='all'?days:d.max>1?Math.min(int(id+'n',1),d.max):1;
+  push(d.n+(d.o.length>1?d.o[s][0]:''),d.o[s][1],n,!d.out)});
+ let np=Math.min(int('nopick',0),days*2);if(sv==='a6')np=Math.min(np,A6CAP[lv]);if(np)push('送迎減算（片道）',-47,np);
+ const base=rows.reduce((a,r)=>a+r[3],0);
+ const rate=$('shogu')&&$('shogu').checked?S.shogu:0;
+ const shU=Math.round(base*rate/1000);
+ if(shU)rows.push([`介護職員等処遇改善加算（Ⅰ）ロ（${(rate/10).toFixed(1)}%）`,null,null,shU]);
+ const totalU=base+shU,price=priceOf(sv,ar);
+ const cost=Math.floor(totalU*price),ins=Math.floor(cost*(10-ratio)/10),self=cost-ins;
+ const meal=$('mealOn').checked?800*days:0,snack=$('snackOn').checked?100*snackDays:0;
+ const extra=meal+snack+int('misc',0)*days+int('other',0),pay=self+extra;
+
+ $('rows').innerHTML=rows.map(r=>`<tr class="${r[3]<0?'minus':''}"><td>${r[0]}</td><td class="r num">${r[1]==null?'':u(r[1])+'×'+r[2]}</td><td class="r num">${u(r[3])}</td></tr>`).join('')+
+  `<tr class="sum"><td>合計単位</td><td></td><td class="r num">${u(totalU)}</td></tr>`;
+ const m=[['費用の総額',`${u(totalU)}単位×${price.toFixed(2)}円`,cost],['保険から出る額',`${10-ratio}割`,ins],['介護保険の自己負担',`${ratio}割`,self],['食費・おやつ・日用品など（実費）',`食費 ${yen(meal)}・おやつ ${yen(snack)}`,extra]];
+ $('money').innerHTML=m.map(x=>`<tr><td>${x[0]}<br><small style="color:var(--sub)">${x[1]}</small></td><td class="r num">${yen(x[2])}</td></tr>`).join('');
+ $('pay').innerHTML=`${pay.toLocaleString('ja-JP')}<small>円</small>`;
+ $('barPay').textContent=yen(pay);
+ $('payNote').textContent=days?`介護保険分 ${yen(self)} ＋ 実費 ${yen(extra)}（1回あたり約${yen(Math.round(pay/days))}）`:'利用する曜日を選んでください';
+ const lim=L[1],w=$('warn');w.className='warn on';
+ if(inLimit>lim){w.style.borderLeftColor='';w.textContent=`支給限度額（${L[0]}：${u(lim)}単位）を、このサービスだけで${u(inLimit-lim)}単位超えています。超えた分は全額自己負担になるため、実際の負担はこの表示より多くなります。`}
+ else{w.style.borderLeftColor='var(--line)';w.textContent=`支給限度額の計算に入る単位：${u(inLimit)} ／ ${u(lim)}単位（${L[0]}）。ほかのサービスと合わせて超えないかご確認ください。`}
+ lastText=[`【${S.n}${sv==='ninchi'?'（'+NTN[nt]+'）':''} 料金明細】${$('ym').value.replace('-','年')}月・利用${WD.filter((w,i)=>cnt[i]).join('・')}曜 ${days}回・${L[0]}・${ratio}割負担・${AREAS[ar][0]}`,...rows.map(r=>`${r[0]}　${r[1]==null?'':u(r[1])+'×'+r[2]+'＝'}${u(r[3])}単位`),`合計 ${u(totalU)}単位`,...m.map(x=>`${x[0]}　${yen(x[2])}`),`お支払い合計　${yen(pay)}`].join('\n');
+ const td=new Date();PD={ym:$('ym').value.replace('-','年').replace(/年0?/,'年')+'月',today:`${td.getFullYear()}年${td.getMonth()+1}月${td.getDate()}日`,svc:S.n+(sv==='ninchi'?'（併設型）':''),lv:L[0],ratio,area:AREAS[ar][0],wd:WD.filter((w,i)=>cnt[i]).join('・')||'なし',days,rows,totalU,money:m,pay,self,extra};
+ try{const f={};staticEls().forEach(e=>f[e.id]=get(e));addEls().forEach(e=>st[e.id]=get(e));localStorage.setItem(KEY,JSON.stringify({f,a:st}))}catch(e){}
+}
+$('f').addEventListener('input',calc);$('f').addEventListener('change',calc);
+$('f').addEventListener('submit',e=>e.preventDefault());
+$('reset').addEventListener('click',()=>{staticEls().forEach(e=>{if(!KEEP.has(e.id)&&e.id!=='care')set(e,defaults[e.id])});renderCare('k3');
+ Object.keys(st).forEach(k=>delete st[k]);Object.assign(st,DEF_ST);curKey='';
+ document.querySelectorAll('#mainAdd,#otherAdd').forEach(x=>x.innerHTML='');renderAdds();calc()});
+// 印刷：Claudeの画面では直接印刷できないため、印刷用ページを保存して開くと印刷画面が出る形にする
+let dl=null,PD=null;
+const standalone=!window.claude;if(standalone)$('printBtn').hidden=false;
+try{window.claude&&window.claude.use('downloads').then(d=>{dl=d;if(d)$('printBtn').hidden=false}).catch(()=>{})}catch(e){}
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function printHtml(){const d=PD,name=$('pName').value.trim(),off='デイ・ホーム千歳';
+ const tr=r=>`<tr><td>${esc(r[0])}</td><td class="r">${r[1]==null?'':esc(u(r[1])+'×'+r[2])}</td><td class="r">${esc(u(r[3]))}</td></tr>`;
+ return `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>ご利用料金 予定明細書 ${esc(d.ym)}</title><style>
+@page{size:A4;margin:12mm}html,body{margin:0}body{font:11pt/1.5 "Noto Sans JP","Hiragino Sans","Yu Gothic",sans-serif;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#sh{width:180mm;margin:0 auto;padding:0 1px;display:flex;flex-direction:column;box-sizing:border-box;overflow:visible}
+.ttl{display:flex;align-items:center;gap:4mm;border-bottom:2.5px solid #000;padding-bottom:2mm;margin-bottom:3mm}
+h1{font-size:20pt;line-height:1.2;margin:0;flex:1}h1 small{display:block;font-size:11pt;font-weight:500}
+.tag{border:2px solid #000;border-radius:2mm;padding:1mm 4mm;font-size:14pt;font-weight:700;letter-spacing:.2em}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:6mm;margin-bottom:3mm}
+.to{font-size:15pt;border-bottom:1px solid #000;min-width:80mm;padding-bottom:1mm}.from{text-align:right;font-size:10pt}
+.notice{border:1px solid #000;background:#f3f3f3;padding:2mm 3mm;font-size:10pt;margin-bottom:3mm}
+table{width:100%;border-collapse:collapse;margin-bottom:3mm}
+th,td{border:1px solid #555;padding:1.2mm 2.5mm;text-align:left;vertical-align:middle}th{background:#e8e8e8;font-weight:500;white-space:nowrap}.r{text-align:right;white-space:nowrap}
+caption{text-align:left;font-weight:700;font-size:11.5pt;padding-bottom:1mm}
+small{font-size:8.5pt;color:#333}.sum td{font-weight:700;background:#f3f3f3}
+.pay{display:flex;justify-content:space-between;align-items:center;border:2.5px solid #000;padding:2.5mm 5mm;margin:0 0 3mm}
+.pay b{font-size:24pt}.pay span{font-size:12pt;font-weight:700}.pay span small{display:block;font-weight:400}
+.grow{flex:1}.foot{border-top:1px solid #000;padding-top:1.5mm;font-size:8.5pt;color:#333}.foot p{margin:0}
+@media screen{body{padding:12mm 0;background:#ddd}#sh{background:#fff;outline:12mm solid #fff}}
+</style></head><body><div id="sh">
+<div class="ttl"><h1>ご利用料金 予定明細書<small>${esc(d.ym)}分　ご利用予定にもとづくお見積り</small></h1><span class="tag">予定</span></div>
+<div class="top"><div class="to">${name?esc(name):'　　　　　　　　　　'} 様</div><div class="from">${off?esc(off)+'<br>':''}作成日：${esc(d.today)}</div></div>
+<div class="notice">この明細書は、ご利用予定の日数・内容で計算した<b>予定の金額</b>です。実際のご請求額は、ご利用の実績（お休み・内容の変更など）により変わります。</div>
+<table><tr><th>サービス</th><td>${esc(d.svc)}</td><th>介護度・区分</th><td>${esc(d.lv)}</td></tr>
+<tr><th>負担割合</th><td>${d.ratio}割</td><th>地域区分</th><td>${esc(d.area)}</td></tr>
+<tr><th>ご利用予定</th><td colspan="3">${esc(d.wd)}曜日　計${d.days}回</td></tr></table>
+<div class="pay"><span>お支払い予定額<small>介護保険の自己負担 ${esc(yen(d.self))} ＋ 食費・おやつ・日用品など ${esc(yen(d.extra))}</small></span><b>${esc(yen(d.pay))}</b></div>
+<table><caption>介護保険サービスの内訳（予定）</caption><thead><tr><th>項目</th><th class="r">単位×回数</th><th class="r">単位数</th></tr></thead><tbody>${d.rows.map(tr).join('')}
+<tr class="sum"><td>合計単位数</td><td></td><td class="r">${esc(u(d.totalU))}</td></tr></tbody></table>
+<table><caption>金額の内訳（予定）</caption><tbody>${d.money.map(x=>`<tr><td>${esc(x[0])}${x[1]?' <small>（'+esc(x[1])+'）</small>':''}</td><td class="r">${esc(yen(x[2]))}</td></tr>`).join('')}
+<tr class="sum"><td>お支払い予定額</td><td class="r">${esc(yen(d.pay))}</td></tr></tbody></table>
+<div class="grow"></div>
+<div class="foot"><p>※金額は1単位あたりの単価（地域区分）をかけて1円未満を切り捨てています。介護保険の自己負担は、費用の総額から保険から出る額を差し引いた額です。</p><p>※ほかの介護サービスと合わせて支給限度額を超える場合、超えた分は全額自己負担になります。</p></div>
+</div><script>
+function fit(){var sh=document.getElementById('sh'),t=document.createElement('div');t.style.cssText='position:absolute;visibility:hidden;height:270mm;width:180mm';document.body.appendChild(t);
+var H=t.offsetHeight,W=t.offsetWidth-4,z=1;t.remove();
+for(var i=0;i<8;i++){sh.style.zoom=z;sh.style.width=(W/z)+'px';sh.style.minHeight='0';var h=sh.getBoundingClientRect().height;var nz=Math.min(1.6,Math.max(.5,z*H/h));if(Math.abs(nz-z)<.003)break;z=nz}
+while(sh.getBoundingClientRect().height>H&&z>.5){z-=.01;sh.style.zoom=z;sh.style.width=(W/z)+'px'}
+sh.style.minHeight=(H/z-1)+'px'}
+addEventListener('load',function(){fit();setTimeout(function(){window.print()},300)});
+<\/script></body></html>`}
+$('printBtn').addEventListener('click',async()=>{if(!PD)return;
+ if(standalone){const w=window.open('','_blank');if(!w){$('copied').textContent='印刷画面を開けませんでした。ポップアップを許可してください。';return}w.document.open();w.document.write(printHtml());w.document.close();return}
+ if(!dl)return;const nm=$('pName').value.trim().replace(/[\\/:*?"<>|]/g,'');
+ try{await dl.save({filename:`利用料金予定明細_${PD.ym}${nm?'_'+nm:''}.html`,data:printHtml()});$('copied').textContent='印刷用ページを保存しました。開くと印刷画面が出ます。'}
+ catch(e){$('copied').textContent=e&&e.code==='declined'?'保存を取りやめました。':'保存できませんでした。'}});
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(lastText);$('copied').textContent='明細をコピーしました。'}catch(e){$('copied').textContent='コピーできませんでした。'}});
+calc();
+}
+</script>
+</body>
+</html>
